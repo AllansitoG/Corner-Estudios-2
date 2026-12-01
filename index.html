@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Gestor TaskFlow</title>
+</head>
+<body>
+  <header>
+    <h1>Gestor TaskFlow</h1>
+    <p>Planificación diaria y control de progreso de tus actividades</p>
+  </header>
+
+  <main>
+    <section aria-labelledby="titulo-formulario">
+      <h2 id="titulo-formulario">Nueva tarea</h2>
+
+      <form id="form-tarea">
+        <div>
+          <label for="input-tarea">Descripción de la tarea</label>
+          <input
+            id="input-tarea"
+            name="tarea"
+            type="text"
+            placeholder="Ej. Configurar repositorio en GitHub"
+            required
+          />
+        </div>
+
+        <div>
+          <label for="select-prioridad">Prioridad</label>
+          <select id="select-prioridad" name="prioridad">
+            <option value="baja">Baja</option>
+            <option value="media" selected>Media</option>
+            <option value="alta">Alta</option>
+          </select>
+        </div>
+
+        <button type="submit" id="btn-agregar">Añadir tarea</button>
+      </form>
+    </section>
+
+    <section aria-labelledby="titulo-lista">
+      <h2 id="titulo-lista">Lista de tareas</h2>
+      <ul id="lista-tareas"></ul>
+    </section>
+  </main>
+
+  <aside aria-label="Panel de estadísticas">
+    <h2>Estadísticas</h2>
+    <p>Total: <strong id="stat-total">0</strong></p>
+    <p>Completadas: <strong id="stat-completadas">0</strong></p>
+    <p>Pendientes: <strong id="stat-pendientes">0</strong></p>
+  </aside>
+
+  <template id="plantilla-tarea">
+    <li class="item-tarea">
+      <label>
+        <input type="checkbox" class="check-tarea" />
+        <span class="texto-tarea"></span>
+      </label>
+      <span class="prioridad-tarea"></span>
+      <button type="button" class="btn-eliminar">Eliminar</button>
+    </li>
+  </template>
+</body>
+</html>
