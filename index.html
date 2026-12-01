@@ -4,13 +4,14 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Gestor TaskFlow</title>
+  <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
   <header>
     <h1>Gestor TaskFlow</h1>
     <p>Planificación diaria y control de progreso de tus actividades</p>
   </header>
-
+<div class="contenedor-app">
   <main>
     <section aria-labelledby="titulo-formulario">
       <h2 id="titulo-formulario">Nueva tarea</h2>
@@ -22,7 +23,7 @@
             id="input-tarea"
             name="tarea"
             type="text"
-            placeholder="Ej. Configurar repositorio en GitHub"
+            placeholder="Ej. Hacer cosas"
             required
           />
         </div>
@@ -52,7 +53,7 @@
     <p>Completadas: <strong id="stat-completadas">0</strong></p>
     <p>Pendientes: <strong id="stat-pendientes">0</strong></p>
   </aside>
-
+</div>
   <template id="plantilla-tarea">
     <li class="item-tarea">
       <label>
