@@ -59,6 +59,17 @@
 
       <section aria-labelledby="titulo-lista" class="bg-white p-6 rounded-xl border border-gray-200 shadow-sm">
         <h2 id="titulo-lista" class="text-xl font-semibold mb-4">Lista de tareas</h2>
+        <div id="filtros-tareas" class="flex gap-2 mb-4">
+      <button type="button" data-filtro="todas" class="btn-filtro px-3 py-1.5 rounded-lg text-sm font-medium bg-indigo-600 text-white cursor-pointer">
+        Todas
+      </button>
+      <button type="button" data-filtro="pendientes" class="btn-filtro px-3 py-1.5 rounded-lg text-sm font-medium bg-gray-100 text-gray-700 hover:bg-gray-200 cursor-pointer">
+        Pendientes
+      </button>
+      <button type="button" data-filtro="completadas" class="btn-filtro px-3 py-1.5 rounded-lg text-sm font-medium bg-gray-100 text-gray-700 hover:bg-gray-200 cursor-pointer">
+        Completadas
+      </button>
+    </div>
         <ul id="lista-tareas" class="space-y-2"></ul>
       </section>
     </main>
@@ -90,5 +101,6 @@
       <button type="button" class="btn-eliminar text-sm text-red-600 hover:underline">Eliminar</button>
     </li>
   </template>
+  <script src="app.js"></script>
 </body>
 </html>
