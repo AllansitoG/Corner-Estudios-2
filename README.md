@@ -1,4 +1,4 @@
-# Corner-Estudios-2
+# Corner-Estudios-Proyecto1
 Repositorio de prácticas en Corner Estudios.
 
 # TaskFlow
