@@ -61,7 +61,8 @@ function actualizarEstilosFiltros() {
     const activo = btn.dataset.filtro === filtroActual;
     btn.className = activo
       ? "btn-filtro px-3 py-1.5 rounded-lg text-sm font-medium bg-indigo-600 text-white cursor-pointer"
-      : "btn-filtro px-3 py-1.5 rounded-lg text-sm font-medium bg-gray-100 text-gray-700 hover:bg-gray-200 cursor-pointer";
+      : "btn-filtro px-3 py-1.5 rounded-lg text-sm font-medium bg-gray-100 text-gray-700 hover:bg-gray-200 cursor-pointer"; 
+      btn.setAttribute("aria-pressed", activo ? "true" : "false");
   });
 }
 
@@ -86,8 +87,15 @@ function renderizar() {
       item.dataset.id = tarea.id;
       checkbox.checked = tarea.completada;
       textoSpan.textContent = tarea.texto;
-      prioridadSpan.textContent = `Prioridad: ${tarea.prioridad}`;
+      const estilosPrioridad = {
+  baja: "bg-emerald-100 text-emerald-800",
+  media: "bg-amber-100 text-amber-800",
+  alta: "bg-rose-100 text-rose-800"
+};
 
+const badgeClass = estilosPrioridad[tarea.prioridad] || "bg-gray-100 text-gray-800";
+prioridadSpan.className = `prioridad-tarea text-xs font-semibold px-2.5 py-1 rounded-full ${badgeClass}`;
+prioridadSpan.textContent = tarea.prioridad.charAt(0).toUpperCase() + tarea.prioridad.slice(1);;
       if (tarea.completada) {
         textoSpan.classList.add("line-through", "text-gray-400");
       }
@@ -97,7 +105,7 @@ function renderizar() {
         guardarTareas();
         renderizar();
       });
-
+btnEliminar.setAttribute("aria-label", `Eliminar tarea: ${tarea.texto}`);
       btnEliminar.addEventListener("click", () => {
         tareas = tareas.filter((t) => t.id !== tarea.id);
         guardarTareas();
