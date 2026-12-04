@@ -1,4 +1,27 @@
 const STORAGE_KEY = "taskflow_tareas_v1";
+const LONGITUD_MAXIMA_TEXTO = 200;
+const PRIORIDADES_VALIDAS = ["baja", "media", "alta"];
+
+const CLASE_BASE_FILTRO =
+  "btn-filtro px-3 py-1.5 rounded-lg text-sm font-medium cursor-pointer";
+const CLASES_FILTRO = {
+  activo: `${CLASE_BASE_FILTRO} bg-indigo-600 text-white`,
+  inactivo: `${CLASE_BASE_FILTRO} bg-gray-100 text-gray-700 hover:bg-gray-200`
+};
+
+const CLASE_BASE_PRIORIDAD =
+  "prioridad-tarea text-xs font-semibold px-2.5 py-1 rounded-full";
+const ESTILOS_PRIORIDAD = {
+  baja: "bg-emerald-100 text-emerald-800",
+  media: "bg-amber-100 text-amber-800",
+  alta: "bg-rose-100 text-rose-800"
+};
+
+const PREDICADOS_FILTRO = {
+  todas: () => true,
+  pendientes: (tarea) => !tarea.completada,
+  completadas: (tarea) => tarea.completada
+};
 
 const formTarea = document.getElementById("form-tarea");
 const inputTarea = document.getElementById("input-tarea");
@@ -15,15 +38,162 @@ const contadorPendientes = document.getElementById("contador-pendientes");
 let tareas = cargarTareas();
 let filtroActual = "todas";
 
+/**
+ * Indica si un valor es un objeto plano (no un array ni null).
+ * @param {unknown} valor - Dato a comprobar.
+ * @returns {boolean} `true` cuando el valor es un objeto usable.
+ */
+function esObjetoPlano(valor) {
+  return typeof valor === "object" && valor !== null && !Array.isArray(valor);
+}
+
+/**
+ * Comprueba que el filtro exista entre las vistas disponibles.
+ * @param {unknown} filtro - Valor leído de `data-filtro`.
+ * @returns {boolean} `true` si el filtro es `todas`, `pendientes` o `completadas`.
+ */
+function esFiltroValido(filtro) {
+  return typeof filtro === "string" && Object.prototype.hasOwnProperty.call(PREDICADOS_FILTRO, filtro);
+}
+
+/**
+ * Comprueba que la prioridad pertenezca al conjunto permitido.
+ * @param {unknown} prioridad - Valor del formulario o del almacenamiento.
+ * @returns {boolean} `true` si es `baja`, `media` o `alta`.
+ */
+function esPrioridadValida(prioridad) {
+  return PRIORIDADES_VALIDAS.includes(prioridad);
+}
+
+/**
+ * Normaliza y valida la descripción de una tarea.
+ * @param {unknown} texto - Texto introducido o recuperado de `localStorage`.
+ * @returns {{ valido: true, texto: string } | { valido: false, mensaje: string }} Resultado de la validación.
+ */
+function validarTextoTarea(texto) {
+  if (typeof texto !== "string") {
+    return { valido: false, mensaje: "La descripción debe ser un texto." };
+  }
+
+  const limpio = texto.trim();
+  if (limpio.length === 0) {
+    return { valido: false, mensaje: "La descripción no puede estar vacía." };
+  }
+  if (limpio.length > LONGITUD_MAXIMA_TEXTO) {
+    return {
+      valido: false,
+      mensaje: `La descripción no puede superar ${LONGITUD_MAXIMA_TEXTO} caracteres.`
+    };
+  }
+
+  return { valido: true, texto: limpio };
+}
+
+/**
+ * Muestra un error de validación nativo en un campo del formulario.
+ * @param {HTMLInputElement | HTMLSelectElement} campo - Control que debe informar del error.
+ * @param {string} mensaje - Texto que verá el usuario.
+ * @returns {void}
+ */
+function mostrarErrorCampo(campo, mensaje) {
+  campo.setCustomValidity(mensaje);
+  campo.reportValidity();
+}
+
+/**
+ * Quita el error de validación personalizado de un campo.
+ * @param {HTMLInputElement | HTMLSelectElement} campo - Control a limpiar.
+ * @returns {void}
+ */
+function limpiarErrorCampo(campo) {
+  campo.setCustomValidity("");
+}
+
+/**
+ * Genera un identificador único para una tarea nueva.
+ * @returns {string} Identificador basado en tiempo y un sufijo aleatorio.
+ */
+function generarId() {
+  return `${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+}
+
+/**
+ * Pone en mayúscula la primera letra de un texto.
+ * @param {string} texto - Palabra a formatear, por ejemplo una prioridad.
+ * @returns {string} El mismo texto con la inicial en mayúscula.
+ */
+function capitalizar(texto) {
+  return texto.charAt(0).toUpperCase() + texto.slice(1);
+}
+
+/**
+ * Cuenta las tareas que cumplen un predicado.
+ * @param {(tarea: { completada: boolean }) => boolean} predicado - Condición de recuento.
+ * @returns {number} Número de tareas que cumplen la condición.
+ */
+function contarTareas(predicado) {
+  return tareas.filter(predicado).length;
+}
+
+/**
+ * Convierte un valor desconocido en una tarea segura, o lo descarta.
+ * @param {unknown} dato - Elemento leído desde `localStorage`.
+ * @returns {{ id: string, texto: string, prioridad: string, completada: boolean } | null} Tarea válida o `null`.
+ */
+function sanitizarTarea(dato) {
+  if (!esObjetoPlano(dato)) return null;
+
+  const resultadoTexto = validarTextoTarea(dato.texto);
+  if (!resultadoTexto.valido) return null;
+  if (!esPrioridadValida(dato.prioridad)) return null;
+  if (typeof dato.id !== "string" || dato.id.trim().length === 0) return null;
+  if (typeof dato.completada !== "boolean") return null;
+
+  return {
+    id: dato.id.trim(),
+    texto: resultadoTexto.texto,
+    prioridad: dato.prioridad,
+    completada: dato.completada
+  };
+}
+
+/**
+ * Conserva la primera tarea de cada identificador.
+ * @param {{ id: string }[]} lista - Tareas ya sanitizadas.
+ * @returns {{ id: string }[]} Lista sin identificadores repetidos.
+ */
+function deduplicarPorId(lista) {
+  const vistos = new Set();
+  return lista.filter((tarea) => {
+    if (vistos.has(tarea.id)) return false;
+    vistos.add(tarea.id);
+    return true;
+  });
+}
+
+/**
+ * Carga las tareas guardadas y descarta las que no tienen tipos válidos.
+ * @returns {{ id: string, texto: string, prioridad: string, completada: boolean }[]} Tareas seguras.
+ */
 function cargarTareas() {
   try {
     const guardadas = localStorage.getItem(STORAGE_KEY);
-    return guardadas ? JSON.parse(guardadas) : [];
+    if (!guardadas) return [];
+
+    const datos = JSON.parse(guardadas);
+    if (!Array.isArray(datos)) return [];
+
+    const validas = datos.map(sanitizarTarea).filter((tarea) => tarea !== null);
+    return deduplicarPorId(validas);
   } catch {
     return [];
   }
 }
 
+/**
+ * Guarda el array de tareas en `localStorage`.
+ * @returns {void}
+ */
 function guardarTareas() {
   try {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(tareas));
@@ -32,94 +202,143 @@ function guardarTareas() {
   }
 }
 
+/**
+ * Persiste el estado y vuelve a pintar la interfaz.
+ * @returns {void}
+ */
+function persistirYRenderizar() {
+  guardarTareas();
+  renderizar();
+}
+
+/**
+ * Crea una tarea nueva si el texto y la prioridad son válidos.
+ * @param {unknown} texto - Descripción escrita en el formulario.
+ * @param {unknown} prioridad - Prioridad seleccionada.
+ * @returns {{ id: string, texto: string, prioridad: string, completada: boolean } | null} Tarea creada o `null` si los datos no son válidos.
+ */
 function crearObjetoTarea(texto, prioridad) {
+  const resultadoTexto = validarTextoTarea(texto);
+  if (!resultadoTexto.valido || !esPrioridadValida(prioridad)) return null;
+
   return {
-    id: Date.now().toString() + "-" + Math.random().toString(36).slice(2, 6),
-    texto: texto.trim(),
+    id: generarId(),
+    texto: resultadoTexto.texto,
     prioridad,
     completada: false
   };
 }
 
+/**
+ * Devuelve las tareas visibles según el filtro activo.
+ * @returns {{ id: string, texto: string, prioridad: string, completada: boolean }[]} Subconjunto a mostrar.
+ */
 function obtenerTareasFiltradas() {
-  if (filtroActual === "pendientes") {
-    return tareas.filter((t) => !t.completada);
-  }
-  if (filtroActual === "completadas") {
-    return tareas.filter((t) => t.completada);
-  }
-  return tareas;
+  const predicado = PREDICADOS_FILTRO[filtroActual] || PREDICADOS_FILTRO.todas;
+  return tareas.filter(predicado);
 }
 
+/**
+ * Formatea el texto del contador de tareas pendientes.
+ * @param {number} pendientes - Cantidad de tareas sin completar.
+ * @returns {string} Etiqueta en singular o plural.
+ */
+function formatearContadorPendientes(pendientes) {
+  return pendientes === 1 ? "1 pendiente" : `${pendientes} pendientes`;
+}
+
+/**
+ * Actualiza los contadores de total, completadas y pendientes.
+ * @returns {void}
+ */
 function actualizarEstadisticas() {
   const total = tareas.length;
-  const completadas = tareas.filter((t) => t.completada).length;
-  const pendientes = total - completadas;
+  const completadas = contarTareas(PREDICADOS_FILTRO.completadas);
+  const pendientes = contarTareas(PREDICADOS_FILTRO.pendientes);
 
-  statTotal.textContent = total;
-  statCompletadas.textContent = completadas;
-  statPendientes.textContent = pendientes;
-  contadorPendientes.textContent =
-    pendientes === 1 ? "1 pendiente" : `${pendientes} pendientes`;
+  statTotal.textContent = String(total);
+  statCompletadas.textContent = String(completadas);
+  statPendientes.textContent = String(pendientes);
+  contadorPendientes.textContent = formatearContadorPendientes(pendientes);
 }
 
+/**
+ * Marca visualmente el botón del filtro activo.
+ * @returns {void}
+ */
 function actualizarEstilosFiltros() {
   botonesFiltro.forEach((btn) => {
     const activo = btn.dataset.filtro === filtroActual;
-    btn.className = activo
-      ? "btn-filtro px-3 py-1.5 rounded-lg text-sm font-medium bg-indigo-600 text-white cursor-pointer"
-      : "btn-filtro px-3 py-1.5 rounded-lg text-sm font-medium bg-gray-100 text-gray-700 hover:bg-gray-200 cursor-pointer"; 
-      btn.setAttribute("aria-pressed", activo ? "true" : "false");
+    btn.className = activo ? CLASES_FILTRO.activo : CLASES_FILTRO.inactivo;
+    btn.setAttribute("aria-pressed", activo ? "true" : "false");
   });
 }
 
+/**
+ * Crea el aviso que se muestra cuando la vista no tiene tareas.
+ * @returns {HTMLLIElement} Elemento de lista con el mensaje vacío.
+ */
+function crearMensajeVacio() {
+  const vacio = document.createElement("li");
+  vacio.className = "text-sm text-gray-500 py-2";
+  vacio.textContent = "No hay tareas para mostrar en esta vista.";
+  return vacio;
+}
+
+/**
+ * Aplica el color y el texto del distintivo de prioridad.
+ * @param {HTMLElement} prioridadSpan - Elemento que muestra la prioridad.
+ * @param {string} prioridad - Prioridad ya validada de la tarea.
+ * @returns {void}
+ */
+function aplicarEstiloPrioridad(prioridadSpan, prioridad) {
+  const badgeClass = ESTILOS_PRIORIDAD[prioridad] || "bg-gray-100 text-gray-800";
+  prioridadSpan.className = `${CLASE_BASE_PRIORIDAD} ${badgeClass}`;
+  prioridadSpan.textContent = capitalizar(prioridad);
+}
+
+/**
+ * Construye el nodo visual de una tarea y enlaza sus acciones.
+ * @param {{ id: string, texto: string, prioridad: string, completada: boolean }} tarea - Tarea a pintar.
+ * @returns {DocumentFragment} Fragmento listo para insertar en la lista.
+ */
+function crearNodoTarea(tarea) {
+  const clon = plantillaTarea.content.cloneNode(true);
+  const item = clon.querySelector(".item-tarea");
+  const checkbox = clon.querySelector(".check-tarea");
+  const textoSpan = clon.querySelector(".texto-tarea");
+  const prioridadSpan = clon.querySelector(".prioridad-tarea");
+  const btnEliminar = clon.querySelector(".btn-eliminar");
+
+  item.dataset.id = tarea.id;
+  checkbox.checked = tarea.completada;
+  textoSpan.textContent = tarea.texto;
+  aplicarEstiloPrioridad(prioridadSpan, tarea.prioridad);
+
+  if (tarea.completada) {
+    textoSpan.classList.add("line-through", "text-gray-400");
+  }
+
+  checkbox.addEventListener("change", () => alCambiarCompletada(tarea, checkbox));
+  btnEliminar.setAttribute("aria-label", `Eliminar tarea: ${tarea.texto}`);
+  btnEliminar.addEventListener("click", () => alEliminarTarea(tarea.id));
+
+  return clon;
+}
+
+/**
+ * Dibuja la lista filtrada, los botones de filtro y las estadísticas.
+ * @returns {void}
+ */
 function renderizar() {
-  listaTareas.innerHTML = "";
+  listaTareas.replaceChildren();
   const visibles = obtenerTareasFiltradas();
 
   if (visibles.length === 0) {
-    const vacio = document.createElement("li");
-    vacio.className = "text-sm text-gray-500 py-2";
-    vacio.textContent = "No hay tareas para mostrar en esta vista.";
-    listaTareas.appendChild(vacio);
+    listaTareas.appendChild(crearMensajeVacio());
   } else {
     visibles.forEach((tarea) => {
-      const clon = plantillaTarea.content.cloneNode(true);
-      const item = clon.querySelector(".item-tarea");
-      const checkbox = clon.querySelector(".check-tarea");
-      const textoSpan = clon.querySelector(".texto-tarea");
-      const prioridadSpan = clon.querySelector(".prioridad-tarea");
-      const btnEliminar = clon.querySelector(".btn-eliminar");
-
-      item.dataset.id = tarea.id;
-      checkbox.checked = tarea.completada;
-      textoSpan.textContent = tarea.texto;
-      const estilosPrioridad = {
-  baja: "bg-emerald-100 text-emerald-800",
-  media: "bg-amber-100 text-amber-800",
-  alta: "bg-rose-100 text-rose-800"
-};
-
-const badgeClass = estilosPrioridad[tarea.prioridad] || "bg-gray-100 text-gray-800";
-prioridadSpan.className = `prioridad-tarea text-xs font-semibold px-2.5 py-1 rounded-full ${badgeClass}`;
-prioridadSpan.textContent = tarea.prioridad.charAt(0).toUpperCase() + tarea.prioridad.slice(1);;
-      if (tarea.completada) {
-        textoSpan.classList.add("line-through", "text-gray-400");
-      }
-
-      checkbox.addEventListener("change", () => {
-        tarea.completada = checkbox.checked;
-        guardarTareas();
-        renderizar();
-      });
-btnEliminar.setAttribute("aria-label", `Eliminar tarea: ${tarea.texto}`);
-      btnEliminar.addEventListener("click", () => {
-        tareas = tareas.filter((t) => t.id !== tarea.id);
-        guardarTareas();
-        renderizar();
-      });
-
-      listaTareas.appendChild(clon);
+      listaTareas.appendChild(crearNodoTarea(tarea));
     });
   }
 
@@ -127,26 +346,97 @@ btnEliminar.setAttribute("aria-label", `Eliminar tarea: ${tarea.texto}`);
   actualizarEstadisticas();
 }
 
-formTarea.addEventListener("submit", (event) => {
-  event.preventDefault();
-  const texto = inputTarea.value.trim();
-  if (!texto) return;
+/**
+ * Marca o desmarca una tarea y refresca la vista.
+ * @param {{ completada: boolean }} tarea - Tarea cuyo estado cambia.
+ * @param {HTMLInputElement} checkbox - Casilla que originó el cambio.
+ * @returns {void}
+ */
+function alCambiarCompletada(tarea, checkbox) {
+  tarea.completada = checkbox.checked;
+  persistirYRenderizar();
+}
 
-  const nueva = crearObjetoTarea(texto, selectPrioridad.value);
+/**
+ * Elimina una tarea por su identificador y refresca la vista.
+ * @param {string} id - Identificador de la tarea a quitar.
+ * @returns {void}
+ */
+function alEliminarTarea(id) {
+  tareas = tareas.filter((tarea) => tarea.id !== id);
+  persistirYRenderizar();
+}
+
+/**
+ * Valida el formulario, añade la tarea y limpia los campos.
+ * @param {SubmitEvent} event - Envío del formulario de nueva tarea.
+ * @returns {void}
+ */
+function alEnviarFormulario(event) {
+  event.preventDefault();
+  limpiarErrorCampo(inputTarea);
+  limpiarErrorCampo(selectPrioridad);
+
+  const resultadoTexto = validarTextoTarea(inputTarea.value);
+  if (!resultadoTexto.valido) {
+    mostrarErrorCampo(inputTarea, resultadoTexto.mensaje);
+    return;
+  }
+  if (!esPrioridadValida(selectPrioridad.value)) {
+    mostrarErrorCampo(selectPrioridad, "Selecciona una prioridad válida.");
+    return;
+  }
+
+  const nueva = crearObjetoTarea(resultadoTexto.texto, selectPrioridad.value);
+  if (!nueva) return;
+
   tareas.unshift(nueva);
-  guardarTareas();
-  renderizar();
+  persistirYRenderizar();
 
   formTarea.reset();
   selectPrioridad.value = "media";
   inputTarea.focus();
-});
+}
 
-botonesFiltro.forEach((btn) => {
-  btn.addEventListener("click", () => {
-    filtroActual = btn.dataset.filtro;
-    renderizar();
-  });
-});
+/**
+ * Limpia el error del campo de descripción mientras el usuario escribe.
+ * @returns {void}
+ */
+function alEscribirTarea() {
+  limpiarErrorCampo(inputTarea);
+}
 
-renderizar();
+/**
+ * Limpia el error del selector cuando cambia la prioridad.
+ * @returns {void}
+ */
+function alCambiarPrioridad() {
+  limpiarErrorCampo(selectPrioridad);
+}
+
+/**
+ * Cambia la vista activa al pulsar un botón de filtro válido.
+ * @param {MouseEvent} event - Clic sobre un botón de filtro.
+ * @returns {void}
+ */
+function alCambiarFiltro(event) {
+  const filtro = event.currentTarget.dataset.filtro;
+  if (!esFiltroValido(filtro)) return;
+  filtroActual = filtro;
+  renderizar();
+}
+
+/**
+ * Prepara límites del formulario, eventos y el primer renderizado.
+ * @returns {void}
+ */
+function iniciar() {
+  inputTarea.maxLength = LONGITUD_MAXIMA_TEXTO;
+  formTarea.addEventListener("submit", alEnviarFormulario);
+  inputTarea.addEventListener("input", alEscribirTarea);
+  selectPrioridad.addEventListener("change", alCambiarPrioridad);
+  botonesFiltro.forEach((btn) => btn.addEventListener("click", alCambiarFiltro));
+  renderizar();
+}
+
+iniciar();
