@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Gestor TaskFlow</title>
   <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="styles.css" />
 </head>
 <body class="bg-gray-100 text-gray-900 min-h-screen py-8 px-4 font-sans">
   <header class="max-w-5xl mx-auto mb-8">
@@ -58,7 +59,10 @@
       </section>
 
       <section aria-labelledby="titulo-lista" class="bg-white p-6 rounded-xl border border-gray-200 shadow-sm">
-        <h2 id="titulo-lista" class="text-xl font-semibold mb-4">Lista de tareas</h2>
+        <div class="flex items-center justify-between gap-3 mb-4">
+          <h2 id="titulo-lista" class="text-xl font-semibold mb-0">Lista de tareas</h2>
+          <span id="contador-pendientes" class="contador-pendientes" aria-live="polite">0 pendientes</span>
+        </div>
         <div id="filtros-tareas" aria-label="Filtrar tareas" class="flex gap-2 mb-4">
       <button type="button" data-filtro="todas" aria-pressed="true" class="btn-filtro px-3 py-1.5 rounded-lg text-sm font-medium bg-indigo-600 text-white cursor-pointer">
         Todas

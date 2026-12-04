@@ -10,6 +10,7 @@ const botonesFiltro = document.querySelectorAll(".btn-filtro");
 const statTotal = document.getElementById("stat-total");
 const statCompletadas = document.getElementById("stat-completadas");
 const statPendientes = document.getElementById("stat-pendientes");
+const contadorPendientes = document.getElementById("contador-pendientes");
 
 let tareas = cargarTareas();
 let filtroActual = "todas";
@@ -24,7 +25,11 @@ function cargarTareas() {
 }
 
 function guardarTareas() {
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(tareas));
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(tareas));
+  } catch (error) {
+    console.error("No se pudieron guardar las tareas en localStorage:", error);
+  }
 }
 
 function crearObjetoTarea(texto, prioridad) {
@@ -54,6 +59,8 @@ function actualizarEstadisticas() {
   statTotal.textContent = total;
   statCompletadas.textContent = completadas;
   statPendientes.textContent = pendientes;
+  contadorPendientes.textContent =
+    pendientes === 1 ? "1 pendiente" : `${pendientes} pendientes`;
 }
 
 function actualizarEstilosFiltros() {
